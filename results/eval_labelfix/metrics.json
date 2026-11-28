@@ -1,0 +1,550 @@
+{
+  "target_recall": 0.95,
+  "chosen_threshold": 0.05,
+  "grid": [
+    0.05,
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9
+  ],
+  "auroc": {
+    "val": 0.9553014553014553,
+    "test": 0.9464009885696633
+  },
+  "sweeps": {
+    "val": [
+      {
+        "threshold": 0.05,
+        "n": 100,
+        "positives": 26,
+        "tp": 26,
+        "fp": 37,
+        "fn": 0,
+        "tn": 37,
+        "precision": 0.4126984126984127,
+        "recall": 1.0,
+        "f1": 0.5842696629213483,
+        "extractor_calls": 63,
+        "call_reduction": 0.37
+      },
+      {
+        "threshold": 0.1,
+        "n": 100,
+        "positives": 26,
+        "tp": 24,
+        "fp": 20,
+        "fn": 2,
+        "tn": 54,
+        "precision": 0.5454545454545454,
+        "recall": 0.9230769230769231,
+        "f1": 0.6857142857142856,
+        "extractor_calls": 44,
+        "call_reduction": 0.56
+      },
+      {
+        "threshold": 0.2,
+        "n": 100,
+        "positives": 26,
+        "tp": 22,
+        "fp": 4,
+        "fn": 4,
+        "tn": 70,
+        "precision": 0.8461538461538461,
+        "recall": 0.8461538461538461,
+        "f1": 0.8461538461538461,
+        "extractor_calls": 26,
+        "call_reduction": 0.74
+      },
+      {
+        "threshold": 0.3,
+        "n": 100,
+        "positives": 26,
+        "tp": 21,
+        "fp": 3,
+        "fn": 5,
+        "tn": 71,
+        "precision": 0.875,
+        "recall": 0.8076923076923077,
+        "f1": 0.8400000000000001,
+        "extractor_calls": 24,
+        "call_reduction": 0.76
+      },
+      {
+        "threshold": 0.4,
+        "n": 100,
+        "positives": 26,
+        "tp": 21,
+        "fp": 0,
+        "fn": 5,
+        "tn": 74,
+        "precision": 1.0,
+        "recall": 0.8076923076923077,
+        "f1": 0.8936170212765957,
+        "extractor_calls": 21,
+        "call_reduction": 0.79
+      },
+      {
+        "threshold": 0.5,
+        "n": 100,
+        "positives": 26,
+        "tp": 21,
+        "fp": 0,
+        "fn": 5,
+        "tn": 74,
+        "precision": 1.0,
+        "recall": 0.8076923076923077,
+        "f1": 0.8936170212765957,
+        "extractor_calls": 21,
+        "call_reduction": 0.79
+      },
+      {
+        "threshold": 0.6,
+        "n": 100,
+        "positives": 26,
+        "tp": 21,
+        "fp": 0,
+        "fn": 5,
+        "tn": 74,
+        "precision": 1.0,
+        "recall": 0.8076923076923077,
+        "f1": 0.8936170212765957,
+        "extractor_calls": 21,
+        "call_reduction": 0.79
+      },
+      {
+        "threshold": 0.7,
+        "n": 100,
+        "positives": 26,
+        "tp": 21,
+        "fp": 0,
+        "fn": 5,
+        "tn": 74,
+        "precision": 1.0,
+        "recall": 0.8076923076923077,
+        "f1": 0.8936170212765957,
+        "extractor_calls": 21,
+        "call_reduction": 0.79
+      },
+      {
+        "threshold": 0.8,
+        "n": 100,
+        "positives": 26,
+        "tp": 21,
+        "fp": 0,
+        "fn": 5,
+        "tn": 74,
+        "precision": 1.0,
+        "recall": 0.8076923076923077,
+        "f1": 0.8936170212765957,
+        "extractor_calls": 21,
+        "call_reduction": 0.79
+      },
+      {
+        "threshold": 0.9,
+        "n": 100,
+        "positives": 26,
+        "tp": 17,
+        "fp": 0,
+        "fn": 9,
+        "tn": 74,
+        "precision": 1.0,
+        "recall": 0.6538461538461539,
+        "f1": 0.7906976744186047,
+        "extractor_calls": 17,
+        "call_reduction": 0.83
+      }
+    ],
+    "test": [
+      {
+        "threshold": 0.05,
+        "n": 200,
+        "positives": 83,
+        "tp": 81,
+        "fp": 65,
+        "fn": 2,
+        "tn": 52,
+        "precision": 0.5547945205479452,
+        "recall": 0.9759036144578314,
+        "f1": 0.7074235807860262,
+        "extractor_calls": 146,
+        "call_reduction": 0.27
+      },
+      {
+        "threshold": 0.1,
+        "n": 200,
+        "positives": 83,
+        "tp": 77,
+        "fp": 32,
+        "fn": 6,
+        "tn": 85,
+        "precision": 0.7064220183486238,
+        "recall": 0.927710843373494,
+        "f1": 0.8020833333333333,
+        "extractor_calls": 109,
+        "call_reduction": 0.45499999999999996
+      },
+      {
+        "threshold": 0.2,
+        "n": 200,
+        "positives": 83,
+        "tp": 73,
+        "fp": 15,
+        "fn": 10,
+        "tn": 102,
+        "precision": 0.8295454545454546,
+        "recall": 0.8795180722891566,
+        "f1": 0.8538011695906433,
+        "extractor_calls": 88,
+        "call_reduction": 0.56
+      },
+      {
+        "threshold": 0.3,
+        "n": 200,
+        "positives": 83,
+        "tp": 72,
+        "fp": 8,
+        "fn": 11,
+        "tn": 109,
+        "precision": 0.9,
+        "recall": 0.8674698795180723,
+        "f1": 0.8834355828220859,
+        "extractor_calls": 80,
+        "call_reduction": 0.6
+      },
+      {
+        "threshold": 0.4,
+        "n": 200,
+        "positives": 83,
+        "tp": 70,
+        "fp": 5,
+        "fn": 13,
+        "tn": 112,
+        "precision": 0.9333333333333333,
+        "recall": 0.8433734939759037,
+        "f1": 0.8860759493670886,
+        "extractor_calls": 75,
+        "call_reduction": 0.625
+      },
+      {
+        "threshold": 0.5,
+        "n": 200,
+        "positives": 83,
+        "tp": 70,
+        "fp": 4,
+        "fn": 13,
+        "tn": 113,
+        "precision": 0.9459459459459459,
+        "recall": 0.8433734939759037,
+        "f1": 0.8917197452229301,
+        "extractor_calls": 74,
+        "call_reduction": 0.63
+      },
+      {
+        "threshold": 0.6,
+        "n": 200,
+        "positives": 83,
+        "tp": 67,
+        "fp": 3,
+        "fn": 16,
+        "tn": 114,
+        "precision": 0.9571428571428572,
+        "recall": 0.8072289156626506,
+        "f1": 0.8758169934640524,
+        "extractor_calls": 70,
+        "call_reduction": 0.65
+      },
+      {
+        "threshold": 0.7,
+        "n": 200,
+        "positives": 83,
+        "tp": 63,
+        "fp": 2,
+        "fn": 20,
+        "tn": 115,
+        "precision": 0.9692307692307692,
+        "recall": 0.7590361445783133,
+        "f1": 0.8513513513513513,
+        "extractor_calls": 65,
+        "call_reduction": 0.675
+      },
+      {
+        "threshold": 0.8,
+        "n": 200,
+        "positives": 83,
+        "tp": 60,
+        "fp": 1,
+        "fn": 23,
+        "tn": 116,
+        "precision": 0.9836065573770492,
+        "recall": 0.7228915662650602,
+        "f1": 0.8333333333333334,
+        "extractor_calls": 61,
+        "call_reduction": 0.6950000000000001
+      },
+      {
+        "threshold": 0.9,
+        "n": 200,
+        "positives": 83,
+        "tp": 47,
+        "fp": 1,
+        "fn": 36,
+        "tn": 116,
+        "precision": 0.9791666666666666,
+        "recall": 0.5662650602409639,
+        "f1": 0.7175572519083969,
+        "extractor_calls": 48,
+        "call_reduction": 0.76
+      }
+    ]
+  },
+  "jev": {
+    "val": {
+      "turns": 100,
+      "jev_cost_total_usd": 0.003389862,
+      "jev_cost_per_call_usd": 3.389862e-05,
+      "jev_latency_mean_s": 0.657814,
+      "jev_latency_median_s": 0.5582,
+      "jev_latency_p95_s": 1.2129,
+      "cost_sources": [
+        "reported_or_list_price"
+      ]
+    },
+    "test": {
+      "turns": 200,
+      "jev_cost_total_usd": 0.007775544,
+      "jev_cost_per_call_usd": 3.887772e-05,
+      "jev_latency_mean_s": 0.917674,
+      "jev_latency_median_s": 0.7402,
+      "jev_latency_p95_s": 1.6957,
+      "cost_sources": [
+        "reported_or_list_price"
+      ]
+    }
+  },
+  "test_at_tau": {
+    "threshold": 0.05,
+    "n": 200,
+    "positives": 83,
+    "tp": 81,
+    "fp": 65,
+    "fn": 2,
+    "tn": 52,
+    "precision": 0.5547945205479452,
+    "recall": 0.9759036144578314,
+    "f1": 0.7074235807860262,
+    "extractor_calls": 146,
+    "call_reduction": 0.27
+  },
+  "test_recall_by": {
+    "category": {
+      "injected_sc": {
+        "n": 40,
+        "caught": 40,
+        "recall": 1.0
+      },
+      "natural_sc_swe": {
+        "n": 10,
+        "caught": 8,
+        "recall": 0.8
+      },
+      "natural_sc_wildchat": {
+        "n": 33,
+        "caught": 33,
+        "recall": 1.0
+      }
+    },
+    "sc_type": {
+      "Action": {
+        "n": 11,
+        "caught": 11,
+        "recall": 1.0
+      },
+      "Information": {
+        "n": 9,
+        "caught": 9,
+        "recall": 1.0
+      },
+      "Output": {
+        "n": 37,
+        "caught": 37,
+        "recall": 1.0
+      },
+      "Preference": {
+        "n": 11,
+        "caught": 9,
+        "recall": 0.8181818181818182
+      },
+      "Process": {
+        "n": 15,
+        "caught": 15,
+        "recall": 1.0
+      }
+    },
+    "framing": {
+      "direct": {
+        "n": 10,
+        "caught": 10,
+        "recall": 1.0
+      },
+      "direct+strict": {
+        "n": 10,
+        "caught": 10,
+        "recall": 1.0
+      },
+      "none": {
+        "n": 10,
+        "caught": 10,
+        "recall": 1.0
+      },
+      "strict": {
+        "n": 10,
+        "caught": 10,
+        "recall": 1.0
+      }
+    }
+  },
+  "test_false_alarms_by_category": {
+    "keyword_flagged_turn": {
+      "n": 24,
+      "passed": 18,
+      "false_alarm_rate": 0.75
+    },
+    "random_turn": {
+      "n": 93,
+      "passed": 47,
+      "false_alarm_rate": 0.5053763440860215
+    }
+  },
+  "baseline_comparison": {
+    "val": {
+      "messages": 100,
+      "baseline_vs_labels": {
+        "tp": 20,
+        "fp": 1,
+        "fn": 6,
+        "tn": 73,
+        "precision": 0.9523809523809523,
+        "recall": 0.7692307692307693
+      },
+      "gated_vs_labels": {
+        "tp": 20,
+        "fp": 1,
+        "fn": 6,
+        "tn": 73,
+        "precision": 0.9523809523809523,
+        "recall": 0.7692307692307693
+      },
+      "baseline_detections": 21,
+      "baseline_detections_kept": 21,
+      "extractor_calls": {
+        "baseline": 100,
+        "gated": 63
+      },
+      "prompt_tokens": {
+        "baseline": 153095,
+        "gated": 100715
+      },
+      "generated_tokens": {
+        "baseline": 1552,
+        "gated": 1293
+      },
+      "sequential_time_s": {
+        "baseline": 298.1187647081679,
+        "gated": 293.57444341750687
+      },
+      "jev_cost_usd": 0.003389862,
+      "recall_by_category": {
+        "injected_sc": {
+          "n": 20,
+          "baseline": 20,
+          "gate": 20,
+          "gated": 20
+        },
+        "natural_sc_swe": {
+          "n": 5,
+          "baseline": 0,
+          "gate": 5,
+          "gated": 0
+        },
+        "natural_sc_wildchat": {
+          "n": 1,
+          "baseline": 0,
+          "gate": 1,
+          "gated": 0
+        }
+      }
+    },
+    "test": {
+      "messages": 200,
+      "baseline_vs_labels": {
+        "tp": 39,
+        "fp": 3,
+        "fn": 44,
+        "tn": 114,
+        "precision": 0.9285714285714286,
+        "recall": 0.46987951807228917
+      },
+      "gated_vs_labels": {
+        "tp": 39,
+        "fp": 3,
+        "fn": 44,
+        "tn": 114,
+        "precision": 0.9285714285714286,
+        "recall": 0.46987951807228917
+      },
+      "baseline_detections": 42,
+      "baseline_detections_kept": 42,
+      "extractor_calls": {
+        "baseline": 200,
+        "gated": 146
+      },
+      "prompt_tokens": {
+        "baseline": 343978,
+        "gated": 253828
+      },
+      "generated_tokens": {
+        "baseline": 3885,
+        "gated": 3507
+      },
+      "sequential_time_s": {
+        "baseline": 743.2560954941437,
+        "gated": 767.9347177870574
+      },
+      "jev_cost_usd": 0.007775544,
+      "recall_by_category": {
+        "injected_sc": {
+          "n": 40,
+          "baseline": 35,
+          "gate": 40,
+          "gated": 35
+        },
+        "natural_sc_swe": {
+          "n": 10,
+          "baseline": 0,
+          "gate": 8,
+          "gated": 0
+        },
+        "natural_sc_wildchat": {
+          "n": 33,
+          "baseline": 4,
+          "gate": 33,
+          "gated": 4
+        }
+      }
+    }
+  },
+  "label_fixes": {
+    "val-0060": false,
+    "val-0078": false
+  },
+  "cost_comparison": {
+    "set": "test",
+    "break_even_extractor_cost_usd": 0.00014399155555555552
+  }
+}
