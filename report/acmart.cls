@@ -40,7 +40,7 @@
 
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesClass{acmart}
-[2026/11/01 v2.21 Typesetting articles for the Association for Computing Machinery]
+[2026/08/16 v2.20 Typesetting articles for the Association for Computing Machinery]
 \def\@classname{acmart}
 \InputIfFileExists{acmart-preload-hook.tex}{%
   \ClassWarning{\@classname}{%
@@ -176,12 +176,7 @@
 \DeclareOptionX{language}{%
   \ifx\ACM@languages\@empty
   \gdef\ACM@languages{english}\fi
-  \g@addto@macro\ACM@languages{, #1}%
-  \def\@tempa{#1}%
-  \def\@tempb{spanish}%
-  \ifx\@tempb\@tempa\relax
-    \g@addto@macro\ACM@languages{, es-noquoting}%
-  \fi}
+  \g@addto@macro\ACM@languages{, #1}}
 \DeclareOptionX{draft}{\PassOptionsToClass{\CurrentOption}{amsart}}
 \DeclareOptionX{*}{\PassOptionsToClass{\CurrentOption}{amsart}}
 \ProcessOptionsX
@@ -190,7 +185,6 @@
 \newif\if@ACM@journal
 \newif\if@ACM@journal@bibstrip
 \newif\if@ACM@journal@bibstrip@or@tog
-\newif\if@ACM@addressesinfootnote
 \newif\if@ACM@sigchiamode
 \newif\if@ACM@engage
 \@ACM@engagefalse
@@ -259,7 +253,6 @@
 \if@ACM@journal
   \@ACM@journal@bibstriptrue
   \@ACM@journal@bibstrip@or@togtrue
-  \@ACM@addressesinfootnotetrue
 \else
  \@ACM@journal@bibstripfalse
 \fi
@@ -429,17 +422,17 @@
   }%
   \addto\captionsfrench{%
       \if@ACM@journal
-        \renewcommand\keywordsname{Mots Clés et Phrases Supplémentaires}%
+        \renewcommand\keywordsname{Mots Cl^^c3^^a9s et Phrases Suppl^^c3^^a9mentaires}%
       \else
-        \renewcommand\keywordsname{Mots clés}%
+        \renewcommand\keywordsname{Mots cl^^c3^^a9s}%
       \fi
       \renewcommand\acksname{Remerciements}%
   }%
   \addto\captionsgerman{%
       \if@ACM@journal
-        \renewcommand\keywordsname{Zusätzliche Schlagwörter und Phrasen}%
+        \renewcommand\keywordsname{Zus^^c3^^a4tzliche Schlagw^^c3^^b6rter und Phrasen}%
       \else
-        \renewcommand\keywordsname{Schlagwörter}%
+        \renewcommand\keywordsname{Schlagw^^c3^^b6rter}%
       \fi
       \renewcommand\acksname{Danksagungen}%
   }%
@@ -819,6 +812,7 @@
 \if@ACM@sigchiamode
   \renewcommand{\familydefault}{\sfdefault}
 \fi
+\RequirePackage{pifont}
 \newif\if@Description@present
 \@Description@presenttrue
 \newif\if@undescribed@images
@@ -1533,8 +1527,7 @@
 }%
 \def\acmJournal#1{\setkeys{ACM}{acmJournal=#1}%
   \global\@ACM@journal@bibstriptrue
-  \global\@ACM@journal@bibstrip@or@togtrue
-  \global\@ACM@addressesinfootnotetrue}
+  \global\@ACM@journal@bibstrip@or@togtrue}
 \def\@journalCode@nr{0}
 \def\@journalName{}%
 \def\@journalNameShort{\@journalName}%
@@ -1669,11 +1662,7 @@
   \selectlanguage{#1}%
   {\@specialsection{\keywordsname}%
     \noindent#2\par}\egroup}
-\def\@titlenotes{%
-  \if@ACM@corresponding@present
-   \footnotetext[1]{Corresponding author}%
-  \fi
-}
+\def\@titlenotes{}
 \def\titlenote#1{%
   \g@addto@macro\@title{\footnotemark}%
   \if@ACM@anonymous
@@ -1699,20 +1688,12 @@
     \g@addto@macro\@authornotes{%
       \stepcounter{footnote}\footnotetext{#1}}%
   \fi}
-\newif\if@ACM@corresponding@present
-\@ACM@corresponding@presentfalse
 \newcommand\correspondingauthor{%
   \if@ACM@anonymous\else
-    \if@ACM@corresponding@present
-        \ClassError{\@classname}{You can have no more than one
-          corresponding author}
-    \fi
-    \@ACM@corresponding@presenttrue
-    \g@addto@macro\addresses{\@correspondingauthormark}%
-
+  \g@addto@macro\addresses{\@correspondingauthormark}%
   \fi}
 \def\@correspondingauthormark{\g@addto@macro\@currentauthors{%
-    \advance\hfuzz by 5pt\relax\textsuperscript{*}\relax}}
+    \advance\hfuzz by 5pt\relax\textsuperscript{\ding{41}}\relax}}
 \newcommand\authornotemark[1][\relax]{%
   \if@ACM@anonymous\else
     \ifx#1\relax\relax\relax
@@ -2098,7 +2079,7 @@
    affiliate of the national government of Canada. As such, the Crown
    in Right of Canada retains an equal interest in the
    copyright. Reprints must include clear attribution to ACM and the
-   author’s government agency affiliation. Permission to make digital
+   author^^e2^^80^^99s government agency affiliation. Permission to make digital
    or hard copies for personal or classroom use is granted. Copies
    must bear this notice and the full citation on the first
    page. Copyrights for components of this work owned by others than
@@ -2164,7 +2145,7 @@
    \IfEq{\ACM@cc@type}{zero}{%
      \def\ACM@CC@Url{https://creativecommons.org/publicdomain/zero/1.0}}{%
   \edef\ACM@CC@Url{https://creativecommons.org/licenses/\ACM@cc@type/\ACM@cc@version}}%
-   \href{\ACM@CC@Url}{\includegraphics[height=5ex,artifact]{doclicense-CC-\ACM@cc@type-88x31}}\\
+   \href{\ACM@CC@Url}{\includegraphics[height=5ex]{doclicense-CC-\ACM@cc@type-88x31}}\\
    \href{\ACM@CC@Url}{%
    This work is licensed under a Creative Commons
    \IfEq{\ACM@cc@type}{zero}{CC0 1.0 Universal}{%
@@ -2218,14 +2199,13 @@
   \let\@footnotemark\@footnotemark@nolink
   \let\@footnotetext\@footnotetext@nolink
   \renewcommand\thefootnote{\@fnsymbol\c@footnote}%
-  \setcounter{footnote}{1}%
   \hsize=\textwidth
   \def\@makefnmark{\hbox{\@textsuperscript{\@thefnmark}}}%
   \@mktitle\if@ACM@sigchiamode\else\@mkauthors\fi\@mkteasers
   \@printtopmatter
   \if@ACM@sigchiamode\@mkauthors\fi
+  \setcounter{footnote}{0}%
   \def\@makefnmark{\hbox{\@textsuperscript{\normalfont\@thefnmark}}}%
-  \setcounter{footnote}{1}%
   \@titlenotes
   \@subtitlenotes
   \@authornotes
@@ -2239,7 +2219,7 @@
   \if@ACM@acmcp\else
     \ifx\@empty\@authorsaddresses\else
        \if@ACM@anonymous\else
-         \if@ACM@addressesinfootnote
+         \if@ACM@journal@bibstrip@or@tog
            \footnotetextauthorsaddresses{%
              \def\par{\let\par\@par}\parindent\z@\@setauthorsaddresses}%
          \fi
@@ -3589,8 +3569,6 @@
        #1:#2%
     \fi
   \fi}
-\newcommand\showISBNx[1]{ISBN~#1.}
-\newcommand\showISBNxiii[1]{ISBN-13~#1.}
 \def\theindex{\@restonecoltrue\if@twocolumn\@restonecolfalse\fi
   \columnseprule\z@ \columnsep 35\p@
   \@indextitlestyle

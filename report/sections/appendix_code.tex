@@ -1,0 +1,63 @@
+\section{Code and Reproduction}
+\label{sec:code}
+
+The code and results are in \href{https://github.com/rdevasia25/dl-project}{\texttt{rdevasia25/dl-project}}. The \href{https://github.com/rdevasia25/dl-project/tree/3bb98326c9be3ffa466715a9d8772e4a90d428b1}{evaluation snapshot} contains the released labels, saved Jev scores, and replay outputs. Table~\ref{tab:code} lists the pieces we implemented and the baseline code we adapted. Appendix~\ref{sec:listings} includes the Python source.
+
+\begin{table*}[t]
+\centering\small
+\caption{Team code and its relationship to the upstream CONPACT release.}
+\label{tab:code}
+\begin{tabular}{@{}l p{.43\textwidth} p{.36\textwidth}@{}}
+\toprule
+Component & Files & Contribution \\
+\midrule
+Dataset builder & \path{dataset/build_dataset.py}, \path{dataset/LABELING_GUIDE.md} & New turn extraction, split and sampling logic, four framing variants, and label import.\\
+Jev gate & \path{src/jev_gate.py}, \path{experiments/score_class_inputs.py} & New decision prompts, scoring client, and batch driver.\\
+Extractor baseline & \path{sc_baseline.py}, \path{sc_common.py} & Adapted CONPACT prompt and parser, with local and hosted runtimes and a dataset runner.\\
+Gated replay & \path{experiments/class_inputs.py}\newline\path{experiments/gated_replay.py} & New reconstruction of matched inputs and checks for exact replay.\\
+Evaluation & \path{evaluation/evaluate.py} & New threshold sweep, baseline comparison, cost calculation, and figures.\\
+Tests & \path{tests/} & New tests for the runners, dataset and Ollama adapters. Includes upstream prompt and parser reference fixtures.\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{External sources}
+The \href{https://arxiv.org/abs/2608.11242v2}{CONPACT paper} describes the original extractor and evaluation. The \href{https://github.com/ZhiqiEliWang/compaction-integrity/tree/e38e2987870111ed33784484a5efe0b4de07a2d0}{pinned upstream code} supplies the extraction prompt and parser. The \href{https://huggingface.co/datasets/ZhiqiEliWang/conpact}{CONPACT release} includes the \href{https://huggingface.co/datasets/ZhiqiEliWang/conpact/viewer/swe_natural}{SWE-Natural subset} and histories derived from \href{https://huggingface.co/datasets/allenai/WildChat}{WildChat}. The local extractor uses \href{https://github.com/ollama/ollama}{Ollama} and the \href{https://huggingface.co/Qwen/Qwen3.5-9B}{Qwen3.5-9B model}. The gate uses \href{https://openrouter.ai/typesafe/jev-1.14}{Jev 1.14} through \href{https://openrouter.ai/docs/api/api-reference/alphadecisions/submit-a-decisions-request}{OpenRouter's decisions API}.
+
+\subsection{Reproducing the tables and figures}
+Run these commands from the repository root to rebuild the figures and tables from the saved outputs. The last command writes the label sensitivity check to a separate folder.
+
+\begin{lstlisting}[language=bash]
+python -m pip install matplotlib
+python evaluation/evaluate.py
+python evaluation/evaluate.py \
+  --label_fixes val-0060=0,val-0078=0 \
+  --out results/eval_labelfix
+\end{lstlisting}
+
+\subsection{Rebuilding the experiment}
+To rebuild the data from CONPACT, use the supplied label sheets and run the dataset builder.
+
+\begin{lstlisting}[language=bash]
+python -m pip install -r dataset/requirements.txt
+python dataset/build_dataset.py
+\end{lstlisting}
+
+To rerun inference, start from a fresh checkout and set up Ollama using the baseline execution plan. Save the worker from Appendix~\ref{sec:listings} at the path shown in the first Python command below. The worker prints the baseline run directory for the replay. The saved run ID is \nolinkurl{class-baseline-20261126T203101Z}.
+
+Jev scoring requires an OpenRouter API key. To make new requests, first move any saved score file out of the replay directory.
+
+\begin{lstlisting}[language=bash]
+export BASELINE_ROOT="$PWD"
+export PYTHONPATH="$PWD"
+python runs/class_baseline_worker.py
+# Set BASELINE_RUN to the directory printed above.
+python -m pip install requests matplotlib
+python experiments/score_class_inputs.py
+python experiments/gated_replay.py \
+  --baseline_run "$BASELINE_RUN"
+python evaluation/evaluate.py
+python -m unittest discover -s tests
+\end{lstlisting}
+
+The full baseline setup and short-chat scoring criteria are in the \href{https://github.com/rdevasia25/dl-project/blob/3bb98326c9be3ffa466715a9d8772e4a90d428b1/BASELINE_INTEGRATION_PLAN.md}{baseline execution plan}. The \href{https://github.com/rdevasia25/dl-project/blob/3bb98326c9be3ffa466715a9d8772e4a90d428b1/JEV_CLASS_REPLAY.md}{replay notes} explain which saved inputs the scripts use.

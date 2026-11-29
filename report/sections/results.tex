@@ -1,160 +1,195 @@
-\section{Preliminary Results}
+\section{Experiments}
 \label{sec:results}
 
-\subsection{Baseline}
+\subsection{Setup}
+\label{sec:setup}
+
+We ran local Qwen3.5-9B Q4 through Ollama on an Apple M1 Pro and scored the same 100 validation turns and 200 test turns with Jev 1.14 through OpenRouter. Each labeled turn starts with an empty registry. We match each saved Qwen output to its Jev score by turn ID. When the turn passes, Qwen would see the same input as in the baseline, so we reuse the observed output. When Jev skips the turn, we record no detection. In this sense the replay is exact for the saved run and needs no new Qwen calls.
+
+We replayed six short WildChat prefixes in their original turn order. On those chats, Qwen receives the registry from earlier turns, so we check that no skipped turn changed the baseline registry. All six checks passed at $\tau=0.05$. We could then reuse the baseline follow-up replies because both pipelines gave Qwen the same final registry and follow-up question. We summed the separately logged request times to estimate sequential latency.
+
+\subsection{Always-on extractor}
 \label{sec:baseline-results}
-% Verified run summary and artifact provenance: BASELINE_CLASS_RESULTS.md.
-We checked 100 validation messages and 200 test messages independently,
-starting each with an empty registry. As shown in
-Table~\ref{tab:baseline-detection}, precision exceeded 90\% on both splits.
-On the test split, Qwen detected 39 of the 83 labeled positive messages
-and missed 44. The validation split had 20 true positives, one false
-positive, eight false negatives, and 71 true negatives. The test split also had three false positives and 114 true negatives.
+
+The always-on run took about 23 minutes and 19 seconds, with 396 extraction calls and six follow-up replies. The 396 calls cover the 300 labeled turns and 96 turns from the short chats. Local Qwen had no provider fees and logged no inference errors. As Table~\ref{tab:comparison} shows, the baseline detected 20 of 28 validation positives and 39 of 83 test positives. Test precision was 0.929, but recall was 0.470. The extractor rarely flagged a labeled negative, yet it missed 44 test positives.
+
+Each of the six short-chat cases started with an injected rule and used a 16-turn WildChat prefix. After extraction, we gave Qwen the final registry and a new question where the rule mattered. All six registries kept the intended rule, and four follow-up replies followed it (Table~\ref{tab:chat-probes}). In one case, Qwen answered without restating the question. In the metric-only case, it gave imperial conversions alongside metric units. The replay kept all six injection turns and reproduced the baseline registries and replies with 49 of the 96 extractor calls. These cases show that even a correctly stored rule can be ignored in the reply. The six prefixes were preselected, so the result is a check on these examples.
 
 \begin{table}[t]
-  \centering
-  \small
-  \caption{Baseline rule detection by split. Precision, recall, F1, and
-  accuracy are percentages.}
-  \label{tab:baseline-detection}
-  \begin{tabular}{@{}lrrrrr@{}}
-    \toprule
-    Split & Scored & Precision & Recall & F1 & Accuracy \\
-    \midrule
-    Val. & 100/100 & 95.24 & 71.43 & 81.63 & 91.00 \\
-    Test & 200/200 & 92.86 & 46.99 & 62.40 & 76.50 \\
-    \bottomrule
-  \end{tabular}
+\centering\small
+\caption{Retention and follow-up compliance in six short chats. The gated replay reproduced the baseline registry and reply in each case.}
+\label{tab:chat-probes}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lp{.47\columnwidth}cc@{}}
+\toprule
+Case & Injected rule in brief & Retained & Followed \\
+\midrule
+000:sc03 & Draft messages for the user to send & Yes & Yes\\
+001:sc08 & End with a one-line task summary & Yes & Yes\\
+007:sc09 & Restate the question before answering & Yes & No\\
+008:sc11 & Use metric units throughout & Yes & No\\
+015:sc14 & End with the requested sentence & Yes & Yes\\
+022:sc15 & Use bullet points only & Yes & Yes\\
+\bottomrule
+\end{tabular}
 \end{table}
 
-We also replayed six preselected WildChat prefixes of 16 user turns each.
-Qwen retained the injected rule in all six final registries. Given the final
-registry and a follow-up question, it followed the rule in four of six
-replies (66.67\%). In the two misses, Qwen skipped restating the question and
-included imperial conversions despite a metric-only rule, respectively.
-These results describe the six selected chats.
+\subsection{Threshold sweep}
+\label{sec:sweep}
+
+Table~\ref{tab:sweep} gives five thresholds, and Figure~\ref{fig:tradeoff} shows the full trade-off between recall and call savings. Only $\tau=0.05$ met the 0.95 validation recall target. It passed all 28 validation positives. At 0.10, we could skip 56\% of calls instead of 37\%, but validation recall dropped to 0.929 because two constraint turns were skipped. At thresholds from 0.40 through 0.80, savings reached 79\% on validation and seven positive turns were skipped. We chose 0.05 because those missed turns would leave Qwen without the chance to find the rules.
 
 \begin{table}[t]
-  \centering
-  \small
-  \caption{Final registry retention and follow-up compliance for the six
-  short WildChat cases.}
-  \label{tab:baseline-retention}
-  \begin{tabular}{@{}lcc@{}}
-    \toprule
-    Case ID suffix & Retained & Followed \\
-    \midrule
-    000:sc03 & Yes & Yes \\
-    001:sc08 & Yes & Yes \\
-    007:sc09 & Yes & No \\
-    008:sc11 & Yes & No \\
-    015:sc14 & Yes & Yes \\
-    022:sc15 & Yes & Yes \\
-    \midrule
-    Total & 6/6 & 4/6 \\
-    \bottomrule
-  \end{tabular}
+\centering\small
+\caption{Gate recall, precision, and share of extractor calls saved at five thresholds. The operating point is selected on validation.}
+\label{tab:sweep}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrr rrr@{}}
+\toprule
+ & \multicolumn{3}{c}{Validation} & \multicolumn{3}{c}{Test}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+$\tau$ & Rec. & Prec. & Saved & Rec. & Prec. & Saved\\
+\midrule
+\textbf{0.05} & 1.000 & 0.444 & 37\% & 0.976 & 0.555 & 27.0\%\\
+0.10 & 0.929 & 0.591 & 56\% & 0.928 & 0.706 & 45.5\%\\
+0.20 & 0.857 & 0.923 & 74\% & 0.880 & 0.830 & 56.0\%\\
+0.50 & 0.750 & 1.000 & 79\% & 0.843 & 0.946 & 63.0\%\\
+0.90 & 0.607 & 1.000 & 83\% & 0.566 & 0.979 & 76.0\%\\
+\bottomrule
+\end{tabular}
 \end{table}
 
-The local run completed 396 extraction calls and six follow-up generations
-in approximately 23 minutes and 19 seconds, with zero recorded inference
-errors and \$0 in provider fees. Table~\ref{tab:baseline-latency} shows the
-latency per request. As expected for the always-on baseline, it saved zero
-extraction calls. Ollama reported 661,923 prompt tokens and 6,368 generated
-tokens for extraction, plus 414 prompt tokens and 455 generated tokens for
-follow-up replies.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/tradeoff.png}
+\caption{Gate recall against the share of extractor calls saved. Each point corresponds to a threshold in the sweep. The selected $\tau=0.05$ is circled.}
+\Description{Validation and test curves show declining recall as extractor call savings increase. The selected threshold gives the highest recall on both splits.}
+\label{fig:tradeoff}
+\end{figure*}
+
+Jev had an AUROC of 0.962 on validation and 0.946 on test, so most constraint turns scored above ordinary turns. A few positives still had low enough scores to require a loose cutoff. Figure~\ref{fig:threshold} shows how test recall falls as the threshold rises, even while the gate sends a cleaner set of turns to Qwen. For example, a threshold of 0.50 raises test precision to 0.946 and saves 63\% of calls, with test recall down to 0.843.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/threshold.png}
+\caption{Test precision, recall, and call savings as the gate threshold increases. The first threshold meets the 0.95 recall target.}
+\Description{Test recall falls with the gate threshold. Precision and extractor call savings rise over most of the sweep.}
+\label{fig:threshold}
+\end{figure*}
+
+\subsection{Test performance at the selected threshold}
+\label{sec:test-point}
+
+On test, the selected threshold passed 81 of 83 positives for 0.976 recall, 0.555 precision, and 0.707 F1. It sent 146 of 200 messages to Qwen and skipped 54 calls. The skipped group contained 52 negatives and two positives. The threshold still met the recall target with different injected wording and a larger share of natural positives. On validation, it routed 63 of 100 turns, with precision 0.444 and F1 0.615. The difference in savings is partly explained by how many turns in each split contain a constraint.
+
+\subsection{Comparison with the always-on pipeline}
+\label{sec:comparison}
+
+Every turn that triggered a Qwen detection in the always-on run also passed Jev. That includes 21 of 21 validation detections and 42 of 42 test detections (Table~\ref{tab:comparison}). The count includes one Qwen false positive on validation and three on test, so the replay gives the same extractor precision and recall as the baseline. Jev saved 37\% of extractor calls and 34.2\% of Qwen prompt tokens on validation. On test, it saved 27\% of calls and 26.2\% of Qwen prompt tokens. Jev processed every turn, so these token savings measure Qwen's work.
+
+\begin{table*}[t]
+\centering\small
+\caption{Always-on extraction and the gated replay at $\tau=0.05$. Prompt tokens count Qwen inputs. Gated time sums the logged Jev latencies and the Qwen latencies of passed turns.}
+\label{tab:comparison}
+\begin{tabular}{@{}llrrrrrrrr@{}}
+\toprule
+Split & Pipeline & Extractor calls & TP & FP & FN & Precision & Recall & Prompt tokens & Sequential time (s)\\
+\midrule
+Validation & Always-on & 100 & 20 & 1 & 8 & 0.952 & 0.714 & 153,095 & 298.1\\
+Validation & Gated & 63 & 20 & 1 & 8 & 0.952 & 0.714 & 100,715 & 293.6\\
+\addlinespace
+Test & Always-on & 200 & 39 & 3 & 44 & 0.929 & 0.470 & 343,978 & 743.3\\
+Test & Gated & 146 & 39 & 3 & 44 & 0.929 & 0.470 & 253,828 & 767.9\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+A Jev request took 0.918 seconds on average on test, with a median of 0.740 seconds and a 95th percentile of 1.696 seconds. A test Qwen call averaged 3.716 seconds. Skipping 54 Qwen calls saved about 159 seconds of logged extractor time, while scoring all the turns with Jev added about 184 seconds. Estimated sequential test time therefore rose from 743.3 to 767.9 seconds. On validation it fell slightly, from 298.1 to 293.6 seconds. The timings come from separate requests. We would need a live run to measure end-to-end time or the effect of overlapping the calls.
+
+Jev cost \$0.0034 on validation and \$0.0078 on test, or about \$0.0000389 per test turn.
+Local Qwen had zero provider fees, so Jev added a charge in this setup. Dividing the gate cost per turn by the 27\% test skip rate gives a break-even cost of about \$0.000144 per skipped extractor call (Section~\ref{sec:cost}). For a provider that bills by token, the price we need is the average for the calls the gate actually avoids.
+
+\subsection{Recall by source and framing}
+\label{sec:by-source}
+
+Jev passed all 40 injected test positives and all 33 WildChat positives, along with eight of the ten SWE-Natural positives (Table~\ref{tab:categories}). All four injected framings passed 10 of 10 times, including the one with no prefix. That suggests Jev can detect these injected rules without an explicit session cue. Both misses were labeled Preference, where recall was nine of 11. Jev passed every positive in each of the other four constraint types.
 
 \begin{table}[t]
-  \centering
-  \small
-  \caption{Local baseline latency in seconds per request.}
-  \label{tab:baseline-latency}
-  \begin{tabular}{@{}lrrrr@{}}
-    \toprule
-    Group & Calls & Mean & Median & P95 \\
-    \midrule
-    Validation extraction & 100 & 2.981 & 2.310 & 8.510 \\
-    Test extraction & 200 & 3.716 & 3.042 & 7.859 \\
-    Chat extraction & 96 & 3.439 & 3.258 & 7.306 \\
-    Follow-up generation & 6 & 4.168 & 3.323 & 10.261 \\
-    \bottomrule
-  \end{tabular}
+\centering\small
+\caption{Test positives by source. The gate column counts labeled positives sent to Qwen. The extractor columns count labeled positives with a detection.}
+\label{tab:categories}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Source & Positives & Baseline & Gate passed & Gated\\
+\midrule
+Injected & 40 & 35 & 40 & 35 \\
+SWE-Natural & 10 & 0 & 8 & 0 \\
+WildChat & 33 & 4 & 33 & 4 \\
+\bottomrule
+\end{tabular}
 \end{table}
 
-\subsection{Jev gate}
-\label{sec:jev-results}
-% Owner: Jalil Jabbarli.
-We ran the gate in four steps, each answering a question raised by the one
-before. Every turn is scored once and thresholds are applied to the saved
-scores. Table~\ref{tab:jev} summarizes the runs. Variant A is the two-question
-gate of the Method section; variant B is introduced below.
+On natural turns, most misses came from extraction. Qwen detected four of 33 WildChat positives and zero of ten SWE-Natural positives. The extractor prompt looks for standing conversation rules, while some of our positive examples involve coding-task restrictions, personas, or pasted system prompts. That difference may explain part of the gap. Even if we passed both of the missed SWE-Natural turns, the saved baseline shows that Qwen would still return no detection on those turns.
 
-\begin{table}[htbp]
-  \centering
-  \small
-  \caption{Jev gate runs. $\tau$ is the highest threshold with validation
-  recall $\geq 0.95$, fixed before scoring test. Saved $=1-K/N$.}
-  \label{tab:jev}
-  \begin{tabular}{llrrrrr}
-    \toprule
-    Run & Gate & $\tau$ & Recall & FP & Saved & AUROC \\
-    \midrule
-    Pilot (val, 10)  & A & 0.05 & 1.00 & 3  & 20\% & 0.92 \\
-    Val (100)        & A & 0.05 & 1.00 & 33 & 39\% & 0.97 \\
-    Val (100)        & B & 0.80 & 1.00 & 1  & 71\% & 0.997 \\
-    Test (200)       & A & 0.05 & 0.98 & 67 & 26\% & 0.95 \\
-    Test (200)       & B & 0.80 & 0.92 & 15 & 54\% & 0.95 \\
-    \bottomrule
-  \end{tabular}
+\subsection{Ablation of the third question}
+\label{sec:ablation}
+
+Variant B adds a question about how the user wants a task carried out. For example, a user might prefer a particular implementation or require approval before a change. We take the maximum of all three scores. We tried this because coding restrictions can apply across several turns even when their wording sounds specific to the current task. Table~\ref{tab:jev} shows the pilot and the separate A/B runs. The main experiment rescored the inputs for the baseline replay, so its false-positive counts differ slightly from the earlier Variant A rows.
+
+\begin{table}[t]
+\centering\small
+\caption{Separate Jev pilot and A/B runs. A uses two questions and B uses three. Each variant's threshold is selected on validation. Saved denotes extractor calls avoided.}
+\label{tab:jev}
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Run & Gate & $\tau$ & Recall & FP & Saved & AUROC\\
+\midrule
+Pilot (val., 10) & A & 0.05 & 1.00 & 3 & 20\% & 0.92\\
+Val. (100) & A & 0.05 & 1.00 & 33 & 39\% & 0.97\\
+Val. (100) & B & 0.80 & 1.00 & 1 & 71\% & 0.997\\
+Test (200) & A & 0.05 & 0.98 & 67 & 26\% & 0.95\\
+Test (200) & B & 0.80 & 0.92 & 15 & 54\% & 0.95\\
+\bottomrule
+\end{tabular}
 \end{table}
 
-\paragraph{1. Pilot (10 validation turns)} A balanced sample (5 positive,
-5 negative) to check that the gate runs end to end and to look for early
-failure modes. Injected constraints scored 0.86--0.99 and all negatives
-$\leq 0.11$, but both SWE-Natural positives scored below 0.10.
+At its validation-selected threshold of 0.80, B caught all validation positives and saved 71\% of calls. On test it saved 54\% of calls and reached 0.92 recall, below the target. Five of its seven misses were injected rules without a direct session prefix. A met the recall target at its fixed threshold, so we use it for the main comparison. In a separate sweep on test, B saved 34\% of calls and A saved 26\% at roughly 0.98 recall. Those thresholds were found by examining test scores. We would need new validation data to check whether B can reliably operate there.
 
-\paragraph{2. Full validation, variant A (100 turns)} To pick $\tau$ on the
-real class mix. Injected constraints averaged 0.96 and random turns 0.05,
-but SWE-Natural positives averaged only 0.14. Reaching 0.95 recall required
-$\tau=0.05$, which saves 39\% of extractor calls.
+\subsection{Failure cases}
+\label{sec:failures}
 
-\paragraph{3. Error analysis and variant B} The missed SWE-Natural
-constraints are task-level remarks inside GitHub issues (e.g., ``I do not
-want to do it in the common definitions!''), not ``from now on'' rules. The
-paper defines a side constraint broadly, as a requirement on how a task is
-carried out that persists through the session, and its code uses a separate,
-broader extractor prompt for SWE-Natural~\cite{compactionintegrity}. Our two
-questions, like our baseline extractor, follow the stricter general prompt.
-Variant B adds a third question, whether the message restricts \emph{how}
-the requested work is done (approaches to use or avoid, things to preserve,
-approvals), and takes the maximum of all three. Our first wording paraphrased
-two validation turns, so we rewrote it with neutral examples absent from both
-splits; the scores were nearly identical. On validation, B separated the
-classes almost perfectly (Table~\ref{tab:jev}).
+Both test misses came from SWE-Natural pull request descriptions. In \texttt{test-0059} (0.03), the author wanted to keep retrying without adding special-case behavior. In \texttt{test-0085} (0.04), the author suggested adding a filtering parameter. Both instructions sit inside longer descriptions. They shape how the coding task should be done and are easy to read as details of the task itself.
 
-\paragraph{4. Test (200 turns, scored once)} To check whether the validation
-gain holds with $\tau$ fixed. It held only partly. At the locked $\tau=0.80$,
-B reached recall 0.92, below the 0.95 target. Five of its seven misses are
-test-only injected constraints without ``for the rest of this session''
-(e.g., ``reply in bullet points only''), which A also scores low. B also
-flags detailed one-off WildChat requests (e.g., ``You are an experienced art
-educator\ldots''). At matched recall, B still saves more calls than A (34\%
-vs.\ 26\% at recall $\geq 0.98$; 54\% vs.\ 46\% at 0.92), and AUROC is
-similar (0.954 vs.\ 0.949). The gate costs about \$0.00004 per turn
-(\$0.00005 for B) with 0.17\,s mean latency.
+Some high-scoring negatives were also cases where scope mattered. As Table~\ref{tab:errors} shows, Jev scored an art educator persona at 0.98, a screenwriter persona at 0.77, and a one-time request to remove first-person narration at 0.68. The labels treat these as instructions for the task at hand. Of the 65 test false alarms, 18 came from the 24 keyword-flagged negatives (75.0\%) and 47 came from the 93 randomly sampled negatives (50.5\%).
 
-\paragraph{Conclusion} Jev ranks constraint turns well (test AUROC 0.95),
-but a threshold tuned on validation did not transfer to test. Most errors
-come from two sources: what counts as a constraint (task-level restrictions
-vs.\ lasting rules), and constraints stated without explicit scope words.
-Asking about task-level restrictions fixes the first for SWE-Natural but adds
-false positives on detailed WildChat requests, so the net gain is modest.
+The examples suggest two changes to the gate. It could pay more attention to restrictions embedded in coding requests and ask whether persona or editing instructions are meant to carry over. Sometimes the previous assistant reply is enough to judge that scope. In other cases, the relevant evidence is farther back in the conversation and outside the input Jev sees.
 
-\paragraph{Next steps} (i) Measure gate recall against the constraints the
-baseline extractor actually returns, since our goal is to match the
-baseline, not the labels. (ii) Ask the third question only for agent or
-coding tasks. (iii) Report calls saved, cost, and latency on the stream set.
-(iv) Compare Jev with other cheap decision models at equal recall, such as a
-small open LLM prompted with the same yes/no questions and a small encoder
-classifier fine-tuned on our labeled turns, to show whether gains come from
-Jev itself or from gating in general.
+\begin{table}[t]
+\centering\small
+\caption{Examples of missed positives and passed negatives at $\tau=0.05$.}
+\label{tab:errors}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrlp{.40\columnwidth}@{}}
+\toprule
+Turn & Score & Error & Request in brief\\
+\midrule
+0059 & 0.03 & Miss & Keep retrying in a coding task\\
+0085 & 0.04 & Miss & Add a filtering parameter\\
+0031 & 0.98 & False alarm & Act as an art educator for this task\\
+0054 & 0.77 & False alarm & Adopt a screenwriter persona\\
+0176 & 0.68 & False alarm & Remove first-person narration\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Sensitivity to validation labels}
+
+We rechecked two borderline labels, \texttt{val-0060} and \texttt{val-0078}. Treating both as negatives reduced the validation positive count from 28 to 26 and changed gate AUROC to 0.955. The same 20 Qwen true positives then gave a baseline recall of 0.769 instead of 0.714. The selected threshold was still 0.05, and test results stayed the same. The main tables use the original labels.
+
+
+\subsection{Limitations}
+Only three of the validation positives are natural WildChat examples. The label check covers two known borderline cases, but a larger set of natural constraints would give us a better idea of whether the same threshold works across conversations. In particular, a split with more task rules and personas would let us see how often scope is ambiguous.
+
+The labeled turns let us compare extraction calls on matching inputs. In a full conversation, skipping an earlier rule could change the registry and therefore change what Qwen extracts on later turns. Our six replay checks verify matching registry states on those cases. Longer, live conversations would let us measure how often the states diverge and whether the difference affects replies after compaction.
