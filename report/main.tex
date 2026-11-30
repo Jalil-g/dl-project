@@ -1,12 +1,25 @@
-%% Milestone 1 report — ACM sigconf format (acmart v2.21, files in this folder).
-%% Each section lives in its own file under sections/. Edit only your own file;
-%% changes to this main.tex go through one person.
 \documentclass[sigconf,nonacm]{acmart}  % nonacm: class project, no ACM copyright/DOI block
 
 \usepackage{algorithm}
 \usepackage{algorithmic}
 \usepackage{tikz}
+\usepackage{listings}
+\usepackage{textcomp}
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, upquote=true, captionpos=t,
+  commentstyle=\ttfamily,
+  literate={→}{{$\to$}}1 {≥}{{$\geq$}}1 {≤}{{$\leq$}}1
+           {τ}{{$\tau$}}1 {×}{{$\times$}}1
+           {≈}{{$\approx$}}1 {÷}{{$\div$}}1 {−}{{--}}1
+           {’}{{\textquoteright}}1 {‘}{{\textquoteleft}}1
+           {“}{{\textquotedblleft}}1 {”}{{\textquotedblright}}1 {…}{{\textellipsis}}3
+           {—}{{\textemdash}}1 {–}{{\textendash}}1 {你}{{\textbackslash{}u4f60}}6 {好}{{\textbackslash{}u597d}}6
+}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+\settopmatter{printfolios=true}
 
 \begin{document}
 
@@ -24,18 +37,27 @@
 \affiliation{\institution{Cornell Tech}\city{New York}\country{USA}}
 \email{jj864@cornell.edu}
 
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
 \maketitle
 
-\input{sections/intro}       % a, b: problem and base paper
-\input{sections/problem}     % c: formal problem, data, metrics
-\input{sections/method}      % d: method
-\input{sections/results}     % e: preliminary results
-\input{sections/ownership}   % required: who owned what
+\input{sections/intro}
+\input{sections/related}
+\input{sections/problem}
+\input{sections/method}
+\input{sections/results}
+\input{sections/conclusion}
+\input{sections/ownership}
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{references}
 
 \appendix
-\input{sections/appendix_ai} % required: AI use
+\raggedbottom
+\input{sections/appendix_code}
+\input{sections/appendix_ai}
+\input{sections/appendix_listings}
 
 \end{document}

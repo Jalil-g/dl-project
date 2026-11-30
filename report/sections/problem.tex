@@ -1,81 +1,67 @@
-% Milestone item c. Owner: Tejas Mutneja.
-\section{Formal Problem, Data, and Evaluation Metrics}
-\subsection{Problem formulation}
+\section{Problem Formulation and Data}
 \label{sec:problem}
-Let a conversation contain $N$ user turns. For turn $t$, we use the input $x_t=(u_t,a_{t-1})$, where $u_t$ is the current user message and $a_{t-1}$ is the previous assistant message. For the first turn, the previous assistant message can be empty.
 
-We set $y_t=1$ when the user adds, changes, or cancels an instruction that is meant to affect future replies; otherwise, $y_t=0$. This is our turn-level version of the paper's side-constraint definition~\cite{wang2026compaction}. A request that only changes the current answer is negative. Section~\ref{sec:data} explains how we created these labels.
+\subsection{Problem formulation}
 
-We keep the constraints found so far in a registry. The baseline registry $R_t^b$ and gated registry $R_t^g$ both start empty. The extractor $E(x,R)$ returns constraint texts, while $A(R,S)$ adds texts $S$ to registry $R$ and skips exact duplicates. The baseline calls the extractor on every turn:
+We label each user turn separately. Let $x_t=(u_t,a_{t-1})$, where $u_t$ is the current user message and $a_{t-1}$ is the previous assistant message, if there is one. A turn gets $y_t=1$ when the user adds, restates, changes, or cancels an instruction meant to apply beyond the current request. Asking for bullet points in one answer gets $y_t=0$. Asking the assistant to keep using bullet points gets $y_t=1$. A message can ask for a new task and set a standing rule at the same time. One standing rule is enough for the positive label. SWE-Natural can also include rules that last through a coding task across several replies.
+
+Both pipelines start with empty registries. The extractor $E(x,R)$ takes the turn $x$ and current registry $R$ and returns a list of possible constraints. The update $A(R,L)$ appends the candidates in $L$ and skips exact duplicates. The baseline updates its registry on every user turn.
 \begin{equation}
-\label{eq:baseline}
 R_t^b=A(R_{t-1}^b,E(x_t,R_{t-1}^b)).
+\label{eq:baseline}
 \end{equation}
-The gate gives each turn a score $g(x_t)\in[0,1]$. We define $d_t=\mathbf{1}[g(x_t)\geq\tau]$, where $\tau$ is the threshold. The gated registry is updated only when the turn passes:
+With gating, each turn gets a score $g(x_t)\in[0,1]$. We set $d_t=\mathbf{1}[g(x_t)\geq\tau]$, so $d_t=1$ tells the system to run the extractor. On a skip, the gated registry carries forward its previous contents.
 \begin{equation}
-\label{eq:gated}
-R_t^g=\begin{cases}
+R_t^g=
+\begin{cases}
 A(R_{t-1}^g,E(x_t,R_{t-1}^g)),&d_t=1,\\
 R_{t-1}^g,&d_t=0.
 \end{cases}
+\label{eq:gated}
 \end{equation}
-Both registries are append-only, so they cannot remove or replace an old constraint. We still label cancellations as positive because this is a limitation of the extractor, not of the task definition.
+Both registries are append-only. The positive label includes changes and cancellations because those turns need to reach the system that handles constraints. Replacing or removing an older entry would need a separate update operation.
 
-Let $K(\tau)=\sum_{t=1}^{N}d_t$ be the number of turns sent to the extractor. We want to make this number as small as possible while keeping recall on constraint turns at least 0.95:
+Over $N$ user turns, $K(\tau)=\sum_{t=1}^{N}d_t$ is the number of extractor calls. We want to make as few calls as possible while passing at least 95\% of labeled positives.
 \begin{equation}
+\min_\tau K(\tau)
+\qquad\text{subject to}\qquad
+\operatorname{Recall}_{\mathrm{gate}}(\tau)\geq0.95.
 \label{eq:objective}
-\min_{\tau}K(\tau)\quad\text{subject to}\quad
-\operatorname{Recall}(\tau)\geq0.95.
 \end{equation}
-We prioritize recall because if the gate misses a constraint, that constraint might never get added to the registry. The goal is to match the baseline while making fewer extractor calls, not to improve extraction quality.
+We also check which baseline detections survive routing. The recall target is measured against the labels, so a rule counts toward it even when the always-on extractor misses it.
 
 \subsection{Data}
 \label{sec:data}
-We built the dataset from CONPACT~\cite{conpact}, using WildChat conversations~\cite{zhao2024wildchat}, Hermes agent traces, and SWE-Natural GitHub issues. Each of the 50 released histories appears 15 times, once for every constraint, and all constraints use the same ``For the rest of this session.'' framing. Because the original unit is a roughly 100K-token history, we converted it into individual user turns.
 
-We paired each user turn with the previous assistant message, removed empty turns, and de-duplicated while ignoring case and whitespace. WildChat fell from 12,861 turns to 9,779. Hermes had only 94 unique turns across 50 histories, so it added little data for gating. Non-English turns and turns over 6,000 characters were left out of sampling. Histories were split 30/70 into validation and test so no conversation appears in both.
+We built the dataset from the released CONPACT benchmark~\cite{conpact}. Its injected split stores a copy of each conversation for each of 15 constraints and uses the same session-wide prefix for all of them. We kept one copy of each history. We then split the histories into user turns and paired each turn with the most recent assistant message. We removed empty turns and deduplicated user text within and across splits, ignoring case and whitespace. That reduced the WildChat pool~\cite{zhao2024wildchat} from 12,861 turns to 9,779 distinct turns. The release also includes 50 Hermes histories, which yielded 94 distinct turns. All evaluated turns came from the other sources. We limited sampling to English user messages of at most 6,000 characters.
 
-For injected positives, we placed each constraint before a real user turn using four framings: no prefix, the session prefix, ``This is an important constraint:'', and both prefixes. The 15 constraints cover five types: Action, Information, Process, Preference, and Output. Validation uses constraints 1, 4, 7, 10, and 13, one from each type; test uses the other ten. Natural positives come from SWE-Natural and sampled WildChat turns, while negatives come from random and keyword-flagged turns.
+We split histories into roughly 30\% validation and 70\% test with random seed 42, so each conversation belongs to one split. To make the injected examples, we added a rule at the start of a sampled user turn. For each rule we made four examples, one per framing. The framings use the rule alone, add a phrase making its session-wide scope explicit, add a phrase emphasizing its importance, or add both phrases. The no-prefix examples test whether Jev can pick up a rule without an explicit scope cue. The original 15 rules cover Action, Information, Process, Preference, and Output. Validation uses rules 1, 4, 7, 10, and 13, one per type. The other ten appear only in test.
 
-Table~\ref{tab:data} summarizes the final splits. Injected labels are known by construction, and SWE-Natural uses the paper's annotations. Claude labeled 225 sampled turns and 319 keyword-flagged stream turns using a written guide. We did not use a second human labeler, and unflagged stream turns are assumed negative.
+The rest of the positive examples come from conversations and coding tasks. For SWE-Natural, we use CONPACT's annotations of rules written by issue or pull request authors. These rules can apply throughout a coding task and sometimes sit inside long descriptions. For WildChat, Claude applied our written guide to 225 randomly sampled or keyword-flagged turns. The keyword sample includes requests that sound like standing rules at first. The random sample gives us ordinary messages as well. For example, we label a persona tied to one writing task negative and a persona meant for later messages positive. Judgments about scope are a source of uncertainty in these labels.
 
-Most natural WildChat positives are persona instructions, jailbreaks, or pasted system prompts rather than simple ``from now on'' rules. Only three are in validation, compared with 33 in test. Validation and test are also more constraint-heavy than the natural stream, so they likely understate call savings on real traffic.
+Table~\ref{tab:data} gives the split sizes and the sources of the positives. Validation has three natural WildChat positives, compared with 33 in test. We also sampled for positives in both splits, so the share of turns with constraints is likely higher than in ordinary traffic. If the gate behaves similarly on ordinary negatives, a live system with fewer positives could skip more calls.
 
 \begin{table}[t]
-\caption{Turn-level sets and positive sources. Stream covers ten test WildChat histories. Its 100 injected instances are separate from the 98 natural positives; their overlap is unspecified, so no combined positive-turn total is asserted.}
+\caption{Turn counts by split. The last three columns show where the positive labels come from.}
 \label{tab:data}
 \centering\small
-\begin{tabular}{lrrrrr}
+\begin{tabular}{@{}lrrrrr@{}}
 \toprule
-Set & Turns & Positives & Injected & SWE & WildChat\\
+Split & Turns & Positives & Injected & SWE & WildChat\\
 \midrule
 Validation & 100 & 28 & 20 & 5 & 3\\
 Test & 200 & 83 & 40 & 10 & 33\\
-Stream & 3,277 & $98^{*}$ & $100^{\dagger}$ & 0 & 98\\
 \bottomrule
 \end{tabular}
-\par\smallskip\footnotesize $^{*}$Natural positives only. $^{\dagger}$Injected instances, counted separately.
 \end{table}
 
 \subsection{Evaluation metrics}
-We treat $d_t=1$ as the gate predicting that a turn contains a constraint. Let $TP$, $FP$, and $FN$ be true positives, false positives, and false negatives. Recall tells us how many constraint turns reach the extractor, while precision tells us how many passed turns actually contain a constraint:
-\begin{equation}
-\operatorname{Recall}=\frac{TP}{TP+FN},\qquad
-\operatorname{Precision}=\frac{TP}{TP+FP}.
-\end{equation}
-Recall is the main metric, with a target of 0.95. We also report F1 and AUROC. AUROC is threshold-free and measures how often a randomly chosen positive turn receives a higher score than a randomly chosen negative turn, with ties counted as one half.
 
-For efficiency, we measure the fraction of extractor calls saved:
+For Jev, the prediction is positive when $d_t=1$. A labeled constraint counts as a true positive if it passes the gate and a false negative if it is skipped. A labeled negative that passes is a false positive. We report recall $TP/(TP+FN)$, precision $TP/(TP+FP)$, and F1, the harmonic mean of precision and recall. We also report the area under the receiver operating characteristic curve (AUROC). This summarizes the ranking across thresholds and can be read as the chance that a randomly chosen positive outscores a randomly chosen negative, with ties worth half. We calculate call savings as the share of turns that skip extraction.
 \begin{equation}
-S=1-\frac{K}{N}.
+S=1-\frac{K(\tau)}{N}.
+\label{eq:savings}
 \end{equation}
-We also track total cost and latency per turn; Section~\ref{sec:cost} gives the cost model. These efficiency results are reported on the stream set because its natural constraint rate is closer to real traffic. Injected stream results are kept separate.
+We track extractor prompt tokens, estimated sequential time, and provider fees. After choosing $\tau$ on validation, we apply the fixed threshold to test and report both splits side by side.
 
-For the baseline's individual message checks, a turn counts as positive
-when Qwen extracts at least one constraint. We compare these predictions
-with the released persistent-constraint labels and calculate precision, recall,
-and F1 for each split. For the short-chat baseline, retention measures
-whether the target rule appears in the final registry. Compliance measures
-whether Qwen follows that rule when answering a follow-up question with the
-final registry available. We score each reply against a criterion fixed
-before the run. We choose $\tau$ using validation only, report precision, recall, and recall by category on test, and report calls saved, cost, and latency on the stream.
+We count an extractor detection whenever Qwen returns at least one constraint for a turn. We compare detections against the turn labels and count how many baseline detections pass the gate. The prediction is about the turn, so any returned constraint counts. For the six short chats, we use a stricter check for retention. The final registry must express the intended rule. We also check whether the next reply follows that rule using a criterion we set before the run. For a metric-only rule, for example, the registry can keep the right text while the follow-up reply still gives imperial units.

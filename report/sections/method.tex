@@ -1,7 +1,9 @@
-% Milestone item d. Owner: Tejas Mutneja.
-\section{Method}
+\section{Methods}
+\label{sec:method}
 \subsection{Overview}
-Figure~\ref{fig:pipeline} compares the two pipelines. The baseline sends every turn to the extractor. The gated pipeline first asks Jev to score the turn and only runs the extractor when the score is at least $\tau$. Everything else is kept the same: the extractor, prompt, model, settings, and input conversations. By keeping everything else the same, we can isolate the effect of adding the gate. Both process turns in order and maintain their own registry, so the gated registry can differ after a skipped turn. We want to see how many extractor calls we can avoid without missing too many constraints.
+In Figure~\ref{fig:pipeline}, the baseline sends every turn to Qwen. The gated pipeline first asks Jev for a score, then sends the turn to Qwen if the score reaches $\tau$. Both use the same extractor and update the registry the same way. The gate controls the extraction call. The assistant can still answer the user and use rules already in its registry.
+
+Each pipeline has its own registry. If the gate skips a turn that would have added a rule, Qwen may see a different registry on a later turn. This matters because our evaluation reuses the Qwen outputs from the baseline. Every labeled benchmark turn starts with an empty registry, and for the short chats we check the registry before reusing the next output. Section~\ref{sec:setup} explains how we do that.
 
 \begin{figure}[t]
 \centering
@@ -22,26 +24,43 @@ Figure~\ref{fig:pipeline} compares the two pipelines. The baseline sends every t
 \draw[->] (g1)--(g2);\draw[->] (g2)--(g3);
 \draw[->] (g3)--node[above,font=\scriptsize]{yes}(g4);
 \draw[->] (g4)--(g5);
-\node[box] (skip) at (3.4,-.7) {Skip; registry unchanged};
+\node[box] (skip) at (3.4,-.7) {Skip extraction};
 \draw[->] (g3)--node[right,font=\scriptsize]{no}(skip);
 \end{tikzpicture}
-\caption{Baseline extraction on every turn versus Jev-controlled routing. Skipped turns leave the gated registry unchanged.}
+\caption{The baseline uses Qwen on every turn. Jev lets the gated pipeline skip the extraction step when the score is below $\tau$.}
+\Description{The baseline sends all turns through the extractor. The gated pipeline sends a turn through only if the Jev score reaches the threshold.}
 \label{fig:pipeline}
 \end{figure}
 
 \subsection{Baseline extractor}
-The baseline uses the paper's side-constraint extractor, with the prompt and parser pinned from the released code~\cite{compactionintegrity}. We ran the Q4\_K\_M quantization of Qwen3.5-9B~\cite{qwen35} locally on an Apple M1 Pro using Ollama 0.40.18. We used a 16,384-token context, disabled thinking, set temperature to zero and top-p to one, and capped output at 4,096 tokens. Each call receives the current user message, the previous assistant message, and the current registry. The model returns candidate constraint texts, which the parser adds to the registry.
+We use the released CONPACT extractor~\cite{compactionintegrity}. Our local model was Qwen3.5-9B~\cite{qwen35} in Q4\_K\_M quantization. We ran it on an Apple M1 Pro through Ollama 0.40.18. The run used a 16,384-token context and a 4,096-token output limit, with thinking disabled, temperature set to zero, and top-p set to one. Qwen receives the current user message, the previous assistant message, and the registry. Its structured response contains candidate rules and evidence. The parser reads those items, and we store each rule with its evidence and the message identifier. When Qwen returns an empty list, the registry carries forward as is.
 
-The registry is append-only. Exact duplicate texts are skipped, but an old constraint cannot be removed or replaced when the user changes their instruction. Differently worded duplicates can also remain. We log latency, token counts, cost, and raw output for every call. Section~\ref{sec:baseline-results} reports the measured baseline results.
+We skip a candidate if the registry already contains the same text. If Qwen phrases an existing rule differently, both entries can stay in the registry. Old rules can also stay after a user changes them because the registry only supports appending. For each call, we log latency, token counts, cost, and the raw response. Section~\ref{sec:baseline-results} reports the baseline runs.
 
 \subsection{Jev gate}
-We use the pinned model \texttt{typesafe/jev-1.14} through OpenRouter's decisions API~\cite{openrouterdecisions}. Jev's Noul interface answers yes/no questions with probabilities~\cite{typesafenoul}, which fits this task because the gate only needs to decide whether a turn should reach the extractor. We ask two questions: whether the message sets a rule for future replies, and whether it cancels or changes an earlier standing rule. We use two separate questions so that setting a new constraint and changing an existing one can be detected independently.
+We scored turns through OpenRouter's decisions API~\cite{openrouterdecisions} with \texttt{typesafe/jev-1.14}. The main run returned the version dated October 14, 2026. Jev's Noul interface scores yes/no questions~\cite{typesafenoul}. We ask two in a single request. The first asks whether the user sets a rule for later replies. The second asks whether the user changes or cancels an earlier rule.
 
-The questions follow the same rules as our labeling guide. Future-facing instructions, lasting preferences, relevant facts about the user, and persona or system prompts count; one-off formatting requests or fixes do not. Let $p_{\mathrm{set}}(x_t)$ and $p_{\mathrm{change}}(x_t)$ be the two returned probabilities. We score the turn with
+The wording follows our label guide. Standing preferences, user facts that change how the assistant should respond, and personas intended for later turns can all count as rules. A one-time rewrite or formatting request is outside that scope. Let $p_{\mathrm{set}}(x_t)$ and $p_{\mathrm{change}}(x_t)$ be Jev's two scores. We use the higher one for routing.
 \begin{equation}
 g(x_t)=\max\{p_{\mathrm{set}}(x_t),p_{\mathrm{change}}(x_t)\}.
 \end{equation}
-Using the maximum means either question can send the turn to the extractor. Jev sees up to 6,000 characters of the user message and the last 1,000 characters of the previous assistant message, since that ending is closest to the user's reply. We use the provider-reported gate cost when available; otherwise the code estimates \$0.042 per million input tokens. Algorithm~\ref{alg:gate} shows the full routing loop.
+Jev sees up to 6,000 characters from the current user message and the last 1,000 characters of the previous assistant message. The end of the previous message is usually the part closest to what the user is responding to. A reference to a rule much earlier in the conversation may still be hard to resolve because Jev only sees that pair of turns. If the API request fails, the scorer logs it as a failure. For the cost calculation we use the provider's reported charge when available and otherwise estimate it at \$0.042 per million input tokens.
+
+Table~\ref{tab:questions} summarizes the question wording by intent. Algorithm~\ref{alg:gate} shows how the score controls the extractor call and registry update.
+
+\begin{table}[t]
+\centering\small
+\caption{Jev decisions used by the main gate. Both scores come from one request.}
+\label{tab:questions}
+\begin{tabular}{@{}p{.25\columnwidth}p{.67\columnwidth}@{}}
+\toprule
+Question & Positive when the turn \\
+\midrule
+Set a rule & Gives an instruction or preference the assistant should apply to future replies.\\
+Change a rule & Changes or cancels a standing instruction from earlier in the conversation.\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{algorithm}[t]
 \caption{Gated extraction with an append-only registry}
@@ -53,18 +72,18 @@ Using the maximum means either question can send the turn to the extractor. Jev 
 \IF{$g(x_t)\geq\tau$}
 \STATE $R_t^g\gets A(R_{t-1}^g,E(x_t,R_{t-1}^g))$
 \ELSE
-\STATE $R_t^g\gets R_{t-1}^g$; record skip
+\STATE $R_t^g\gets R_{t-1}^g$ and record the skip
 \ENDIF
 \ENDFOR
 \end{algorithmic}
 \end{algorithm}
 
 \subsection{Threshold selection}
-We score each turn once and then apply the evaluation script's threshold grid $\{0.05,0.1,0.2,\ldots,0.9\}$ without making any more API calls. We choose the highest threshold whose validation recall is at least 0.95, since this gives the fewest extractor calls among the thresholds that meet the recall target. We fix that threshold before looking at test results. If no threshold qualifies, we report that the target was not met. Test labels are never used to adjust $\tau$.
+We score each turn once and save the scores. We sweep a grid from 0.1 to 0.9 in increments of 0.1, also including 0.05. The highest threshold with validation recall of at least 0.95 gives the fewest calls among the grid points that meet the target. We then use that threshold on the held-out turns. The sweep on test shows how that split responds to different cutoffs. The operating point comes from validation.
 
 \subsection{Cost and latency model}
 \label{sec:cost}
-Let $c_E$ be the cost of one extractor call and $c_G$ the gate cost per turn, including both Jev questions. If we treat these as constant per-call costs,
+Let $c_E$ be the cost of one extractor call and $c_G$ the gate cost per turn, including both questions. With constant prices per call, the baseline pays for $N$ extractor calls. Gating pays for $N$ Jev requests and $K$ extractor calls.
 \begin{equation}
 C_b=Nc_E,\qquad C_g=Nc_G+Kc_E.
 \end{equation}
@@ -72,4 +91,17 @@ For $S>0$, the gated pipeline is cheaper when
 \begin{equation}
 C_g<C_b\quad\Longleftrightarrow\quad c_E>\frac{c_G}{S}.
 \end{equation}
-Since we call the gate on every turn, we need to save enough extractor calls to make up for that extra cost. In the actual evaluation, we use the logged per-call costs so different input lengths are reflected in the totals. Let $\ell_{G,t}$ and $\ell_{E,t}$ be the gate and extractor latencies. Turn $t$ takes $\ell_{G,t}+d_t\ell_{E,t}$, so every turn pays the gate latency, while skipped turns avoid the extractor latency.
+Skipping extraction has to save enough to cover the gate bill on all turns. With token-based billing, that depends on the average price of the calls actually skipped. For timing, let $\ell_{G,t}$ be the time Jev takes and $\ell_{E,t}$ the time Qwen takes on turn $t$. Running them in sequence takes $\ell_{G,t}+d_t\ell_{E,t}$ on that turn. A skip saves time on the Qwen part of the request.
+
+
+\subsection{Why we chose this design}
+A yes/no model gives us a score we can use directly. With 100 validation turns and only a few natural positives in some categories, we used our labels to pick a threshold and kept the model zero-shot. Taking the maximum also fits what we want from the two questions. A clear change to an old rule should reach Qwen even if the score for setting a new rule is low.
+
+We set a recall target because the two kinds of mistakes have different consequences. A false alarm uses an extra Qwen call. When Jev skips a genuine rule, the system can lose it unless the user repeats it or another part of the conversation already saved it. The previous assistant message helps with a short answer like \textquotedblleft Yes, do that from now on.\textquotedblright{} The user gives the scope in that sentence, but the actual instruction is often in the preceding message.
+
+\subsection{Alternatives considered}
+We could have filtered for words such as \textquotedblleft always\textquotedblright{} and \textquotedblleft from now on.\textquotedblright{} A keyword filter would be fast enough to run locally, though a coding restriction can be phrased without either expression. It would also pass a one-time editing task if the text to edit contains one of those words. We included keyword-flagged negatives to see how often Jev forwards this kind of turn.
+
+A small trained classifier could also run locally and avoid a network request. Our labeled split is small, and a classifier might learn the wording shared by the injected rules. Training one would call for more natural examples and a separate split for choosing the threshold.
+
+We also considered calling the extractor every few turns. A rule introduced between calls could be missed, especially if compaction happens first. Buffering those turns would change what the extractor gets and require it to identify which message each rule came from. We kept the single-turn input so the two pipelines could share the same extractor. The alternative we tested was a third Jev question about task restrictions. Section~\ref{sec:ablation} reports what changed when we added it.
