@@ -1,7 +1,10 @@
 \section{Code and Reproduction}
 \label{sec:code}
 
-The code and results are in \href{https://github.com/rdevasia25/dl-project}{\texttt{rdevasia25/dl-project}}. The \href{https://github.com/rdevasia25/dl-project/tree/3bb98326c9be3ffa466715a9d8772e4a90d428b1}{evaluation snapshot} contains the released labels, saved Jev scores, and replay outputs. Table~\ref{tab:code} lists the pieces we implemented and the baseline code we adapted. Appendix~\ref{sec:listings} includes the Python source.
+\noindent\href{https://github.com/rdevasia25/dl-project}{\textcolor[HTML]{0056B3}{\textbf{GitHub Repository}}}\\
+\href{https://drive.google.com/drive/folders/1T7rJMzjpUyMB9S3rrffLDDMHYjJXuNVw?usp=sharing}{\textcolor[HTML]{0056B3}{\textbf{Google Drive: Complete Code Submission}}}
+
+The Drive submission includes the original Qwen outputs needed to replay the baseline. The \href{https://github.com/rdevasia25/dl-project/tree/3bb98326c9be3ffa466715a9d8772e4a90d428b1}{evaluation snapshot} contains the released labels, saved Jev scores, and replay outputs. Table~\ref{tab:code} lists the pieces we implemented and the baseline code we adapted.
 
 \begin{table*}[t]
 \centering\small
@@ -43,14 +46,15 @@ python -m pip install -r dataset/requirements.txt
 python dataset/build_dataset.py
 \end{lstlisting}
 
-To rerun inference, start from a fresh checkout and set up Ollama using the baseline execution plan. Save the worker from Appendix~\ref{sec:listings} at the path shown in the first Python command below. The worker prints the baseline run directory for the replay. The saved run ID is \nolinkurl{class-baseline-20261126T203101Z}.
+To rerun inference, use a fresh copy of the Drive submission and set up Ollama using its README. The worker is at \path{experiments/class_baseline_worker.py} in that submission and at \path{report/sections/class_baseline_worker.py} in the GitHub repository. For a GitHub checkout, use the latter path in the worker command below. The worker prints the run directory for the replay. The saved run ID is \nolinkurl{class-baseline-20261126T203101Z}.
 
-Jev scoring requires an OpenRouter API key. To make new requests, first move any saved score file out of the replay directory.
+Jev scoring requires an OpenRouter API key. To make new requests in the fresh copy, first move any saved score file out of the replay directory. Set \texttt{BASELINE\_RUN} to the path printed by the worker before running the replay.
 
 \begin{lstlisting}[language=bash]
 export BASELINE_ROOT="$PWD"
 export PYTHONPATH="$PWD"
-python runs/class_baseline_worker.py
+mkdir -p runs
+python experiments/class_baseline_worker.py
 # Set BASELINE_RUN to the directory printed above.
 python -m pip install requests matplotlib
 python experiments/score_class_inputs.py
